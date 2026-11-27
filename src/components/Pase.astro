@@ -1,0 +1,326 @@
+---
+// Pase.astro
+interface Props {
+    numeroPases: number;
+    nombreInvitado?: string;
+}
+
+const { numeroPases = 3, nombreInvitado = "Familia Rodríguez Vargas" } =
+    Astro.props;
+
+// El nombre se achica según su largo, pero hasta ahí: antes se lo forzaba
+// a una sola línea y un "Familia Rodríguez Fernández" terminaba en 1.1rem,
+// tan chico que no se leía. Es preferible que ocupe dos renglones y se lea.
+//
+// La card mide 300px con 24px de aire a cada lado, así que entran unos
+// 15-18 caracteres por línea en Great Vibes.
+const largo = nombreInvitado.length;
+const tamanoNombre =
+    largo <= 14
+        ? "2.2rem"
+        : largo <= 22
+          ? "1.95rem"
+          : largo <= 32
+            ? "1.7rem"
+            : largo <= 45
+              ? "1.5rem"
+              : "1.35rem";
+---
+
+<section class="relative w-full pt-10 pb-10 sm:py-20 md:py-24 lg:py-32">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-center">
+            <div class="relative w-[300px]" id="card-pase">
+
+                <!-- BOTÓN DECORATIVO SUPERIOR -->
+                <div
+                    class="absolute z-20"
+                    style="top: -30px; left: 50%; transform: translateX(-50%);"
+                >
+                    <div class="w-16 h-16" id="boton-decorativo-pase">
+                        <img
+                            src="/imagenes/boton.webp"
+                            alt="Decoración"
+                            class="w-full h-full object-contain"
+                        />
+                    </div>
+                </div>
+
+                <!-- CARD PRINCIPAL -->
+                <div
+                    class="relative rounded-[40px] shadow-xl overflow-hidden"
+                    id="card-principal-pase"
+                >
+                    <!-- IMAGEN DE FONDO -->
+                    <div class="absolute inset-0" style="background-image: linear-gradient(160deg, #FAF3E3 0%, #F1E3C6 100%);"></div>
+
+                    <!-- Contenido de la card -->
+                    <div class="relative px-6 pt-16 pb-10 z-10 text-center">
+
+                        <!-- NOMBRE DEL INVITADO (una sola línea) -->
+                        <div class="mb-4" id="titulo-pase">
+                            <p
+                                class="font-crimson text-base uppercase text-[#6E8552] mb-4"
+                            >
+                                Con mucho cariño para
+                            </p>
+                            <h2
+                                id="nombre-invitado"
+                                class="font-great-vibes text-[#A8864C] leading-tight text-balance"
+                                style={`font-size: ${tamanoNombre};`}
+                            >
+                                {nombreInvitado}
+                            </h2>
+                        </div>
+
+                        <!-- SEPARADOR DORADO -->
+                        <div class="flex items-center justify-center gap-2 mb-4">
+                            <div class="w-10 h-px bg-[#B8965A]/70"></div>
+                            <div class="w-1.5 h-1.5 rounded-full bg-[#B8965A]"></div>
+                            <div class="w-10 h-px bg-[#B8965A]/70"></div>
+                        </div>
+
+                        <!-- FRASE + NÚMERO DE PASES -->
+                        <div id="numero-pase">
+                            <p
+                                class="font-crimson text-lg leading-snug text-[#A8864C]/90"
+                            >
+                                Hemos reservado
+                            </p>
+                            <p
+                                id="numero-pases"
+                                class="text-[#A8864C] font-bold leading-none mt-2"
+                                style="font-size: 3.75rem; text-shadow: 0 2px 10px rgba(0,0,0,0.06);"
+                            >
+                                {numeroPases}
+                            </p>
+                        </div>
+
+                        <!-- PASES EN SU HONOR -->
+                        <div class="mt-2" id="texto-pase">
+                            <p
+                                class="font-crimson text-lg leading-relaxed text-[#A8864C]/90 italic"
+                            >
+                                <span id="palabra-pases"
+                                    >{numeroPases === 1 ? "pase" : "pases"}</span
+                                > en su honor
+                            </p>
+                        </div>
+
+                        <!-- ICONOS DE PERSONAS -->
+                        <div class="flex justify-center gap-3 mt-6" id="iconos-pase">
+                            {
+                                Array.from({ length: numeroPases }).map((_, index) => (
+                                    <div
+                                        class="w-9 h-9 rounded-full bg-[#B8965A]/10 border border-[#B8965A]/50 flex items-center justify-center"
+                                        style={`animation-delay: ${index * 0.2}s;`}
+                                    >
+                                        <svg
+                                            class="w-5 h-5 text-[#A8864C]"
+                                            fill="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                                        </svg>
+                                    </div>
+                                ))
+                            }
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- 🎬 ANIMACIONES CON GSAP                                     -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<script>
+    import { gsap } from "gsap";
+    import { ScrollTrigger } from "gsap/ScrollTrigger";
+    import { datosInvitado, alCambiarInvitado } from "../lib/invitado";
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    // ═══════════════════════════════════════════════════════════
+    // 🎟️ PASE PERSONALIZADO
+    // El link trae solo un código (?i=k7m2p); el nombre y los pases viven en
+    // la base. Si los novios corrigen un nombre en el panel, el link YA
+    // ENVIADO muestra el nombre corregido sin reenviar nada.
+    // ═══════════════════════════════════════════════════════════
+
+    // El nombre va SIEMPRE en una sola línea dentro de una card de 300px:
+    // el cuerpo se ajusta por tramos según el largo. Misma escala que usa
+    // el render del servidor, para que no se note el cambio.
+    function tamanoParaNombre(nombre) {
+        const largo = nombre.length;
+        if (largo <= 14) return "2.2rem";
+        if (largo <= 22) return "1.95rem";
+        if (largo <= 32) return "1.7rem";
+        if (largo <= 45) return "1.5rem";
+        return "1.35rem";
+    }
+
+    function pintarPase(nombre, pases) {
+        if (nombre) {
+            const el = document.getElementById("nombre-invitado");
+            if (el) {
+                el.textContent = nombre;
+                el.style.fontSize = tamanoParaNombre(nombre);
+            }
+        }
+
+        if (Number.isInteger(pases) && pases > 0) {
+            const num = document.getElementById("numero-pases");
+            const palabra = document.getElementById("palabra-pases");
+            if (num) num.textContent = String(pases);
+            if (palabra) palabra.textContent = pases === 1 ? "pase" : "pases";
+
+            // Los monigotes tienen que coincidir con el número
+            const iconos = document.getElementById("iconos-pase");
+            if (iconos) {
+                const molde = iconos.firstElementChild;
+                if (molde) {
+                    iconos.innerHTML = "";
+                    for (let i = 0; i < pases; i++) {
+                        const copia = molde.cloneNode(true);
+                        copia.style.animationDelay = i * 0.2 + "s";
+                        iconos.append(copia);
+                    }
+                }
+            }
+        }
+    }
+
+    if (typeof window !== "undefined") {
+        // Si no hay código en el link, datosInvitado() devuelve null al toque
+        // y la card se queda con los valores por defecto.
+        function mostrarInvitado(inv) {
+            if (!inv) return;
+
+            // Hay clientes que no usan pases: su tarjeta muestra solo el
+            // nombre. Sin esto quedaría un "1 pase en su honor" inventado.
+            if (inv.funciones && inv.funciones.pases === false) {
+                for (const id of ["numero-pase", "texto-pase", "iconos-pase"]) {
+                    const el = document.getElementById(id);
+                    if (el) el.style.display = "none";
+                }
+                pintarPase(inv.nombre, null);
+                return;
+            }
+
+            pintarPase(inv.nombre, inv.pases);
+        }
+
+        datosInvitado().then(mostrarInvitado);
+
+        // Si los novios corrigen el nombre o los pases mientras el invitado
+        // tiene la invitación abierta, la tarjeta se actualiza sola.
+        alCambiarInvitado(mostrarInvitado);
+
+        document.addEventListener("DOMContentLoaded", () => {
+            gsap.fromTo(
+                "#boton-decorativo-pase",
+                { opacity: 0, scale: 0, rotation: -180 },
+                {
+                    opacity: 1,
+                    scale: 1,
+                    rotation: 0,
+                    duration: 1,
+                    ease: "back.out(1.7)",
+                    scrollTrigger: {
+                        trigger: "#card-pase",
+                        start: "top 80%",
+                        toggleActions: "play none none reset",
+                    },
+                },
+            );
+
+            gsap.fromTo(
+                "#card-principal-pase",
+                { opacity: 0, y: 50, scale: 0.95 },
+                {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 1,
+                    ease: "power3.out",
+                    scrollTrigger: {
+                        trigger: "#card-pase",
+                        start: "top 80%",
+                        toggleActions: "play none none reset",
+                    },
+                },
+            );
+
+            gsap.fromTo(
+                "#titulo-pase",
+                { opacity: 0, y: -20 },
+                {
+                    opacity: 1,
+                    y: 0,
+                    duration: 0.8,
+                    ease: "power2.out",
+                    scrollTrigger: {
+                        trigger: "#card-pase",
+                        start: "top 80%",
+                        toggleActions: "play none none reset",
+                    },
+                },
+            );
+
+            gsap.fromTo(
+                "#numero-pase",
+                { opacity: 0, scale: 0.8 },
+                {
+                    opacity: 1,
+                    scale: 1,
+                    duration: 1,
+                    delay: 0.2,
+                    ease: "back.out(1.4)",
+                    scrollTrigger: {
+                        trigger: "#card-pase",
+                        start: "top 80%",
+                        toggleActions: "play none none reset",
+                    },
+                },
+            );
+
+            gsap.fromTo(
+                "#texto-pase",
+                { opacity: 0, y: 20 },
+                {
+                    opacity: 1,
+                    y: 0,
+                    duration: 0.6,
+                    delay: 0.4,
+                    ease: "power2.out",
+                    scrollTrigger: {
+                        trigger: "#card-pase",
+                        start: "top 80%",
+                        toggleActions: "play none none reset",
+                    },
+                },
+            );
+
+            gsap.fromTo(
+                "#iconos-pase",
+                { opacity: 0, y: 20 },
+                {
+                    opacity: 1,
+                    y: 0,
+                    duration: 0.6,
+                    delay: 0.6,
+                    ease: "power2.out",
+                    scrollTrigger: {
+                        trigger: "#card-pase",
+                        start: "top 80%",
+                        toggleActions: "play none none reset",
+                    },
+                },
+            );
+        });
+    }
+</script>

@@ -1,0 +1,160 @@
+---
+// Fotos.astro — par de fotos: una grande y una chica superpuesta abajo a la
+// derecha. Se puede usar varias veces en la página con distintas fotos:
+//   <Fotos grande="/imagenes/foto2.webp" chica="/imagenes/foto3.webp" />
+// Al tocar una foto se abre ampliada; el visor se crea una sola vez para
+// toda la página, así varios pares no chocan entre sí.
+interface Props {
+    grande: string;
+    chica: string;
+    /** Encuadre de cada foto (object-position), p. ej. "center 65%" */
+    posGrande?: string;
+    posChica?: string;
+}
+const {
+    grande,
+    chica,
+    posGrande = "center center",
+    posChica = "center center",
+} = Astro.props;
+---
+
+<section class="relative w-full py-8 sm:py-20 md:py-24 lg:py-32">
+    <div class="max-w-6xl mx-auto pt-4 pe-10 pb-4 ps-4 sm:px-6 lg:px-8">
+        <!-- CONTENEDOR DE FOTOS -->
+        <div class="relative w-full max-w-md mx-auto" data-par-fotos>
+            <!-- FOTO GRANDE - IZQUIERDA/ARRIBA -->
+            <div
+                class="group relative w-full aspect-[4/5] rounded-lg shadow-xl overflow-hidden cursor-pointer transition-shadow duration-300 hover:shadow-2xl"
+                data-foto="grande"
+                data-ampliar={grande}
+            >
+                <img
+                    src={grande}
+                    alt="Foto de los novios"
+                    loading="lazy"
+                    class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    style={`object-position: ${posGrande};`}
+                />
+            </div>
+            <!-- FOTO PEQUEÑA - DERECHA/ABAJO -->
+            <div
+                class="group absolute -bottom-6 -right-6 w-[45%] aspect-[4/5] rounded-lg shadow-lg overflow-hidden cursor-pointer transition-shadow duration-300 hover:shadow-xl"
+                data-foto="chica"
+                data-ampliar={chica}
+            >
+                <img
+                    src={chica}
+                    alt="Foto de los novios"
+                    loading="lazy"
+                    class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    style={`object-position: ${posChica};`}
+                />
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+    import { gsap } from "gsap";
+    import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    // ─── VISOR DE FOTO AMPLIADA (uno solo para toda la página) ───
+    function crearVisor() {
+        const modal = document.createElement("div");
+        modal.className =
+            "fixed inset-0 z-50 hidden items-center justify-center p-4";
+        modal.style.cssText =
+            "opacity: 0; transition: opacity 0.3s ease; backdrop-filter: blur(10px);";
+        modal.innerHTML = `
+            <div class="absolute inset-0 bg-gradient-to-br from-gray-50 via-gray-100 to-white opacity-98"></div>
+            <div class="relative max-w-5xl w-full z-10">
+                <button class="absolute -top-12 right-0 text-gray-700 hover:text-gray-900 transition-all duration-200 text-4xl font-bold hover:scale-110 hover:rotate-90 drop-shadow-lg" aria-label="Cerrar foto">✕</button>
+                <img src="" alt="Foto ampliada" class="w-full h-auto max-h-[90vh] object-contain rounded-lg shadow-xl" />
+            </div>`;
+        document.body.appendChild(modal);
+
+        const imagen = modal.querySelector("img") as HTMLImageElement;
+        const cerrarBtn = modal.querySelector("button") as HTMLButtonElement;
+
+        const cerrar = () => {
+            modal.style.opacity = "0";
+            setTimeout(() => {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+                document.body.style.overflow = "auto";
+            }, 300);
+        };
+        cerrarBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            cerrar();
+        });
+        modal.addEventListener("click", (e) => {
+            if (e.target !== imagen) cerrar();
+        });
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && !modal.classList.contains("hidden"))
+                cerrar();
+        });
+
+        return (src: string) => {
+            imagen.src = src;
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            document.body.style.overflow = "hidden";
+            setTimeout(() => (modal.style.opacity = "1"), 10);
+        };
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const pares = document.querySelectorAll<HTMLElement>("[data-par-fotos]");
+        if (!pares.length) return;
+        const abrir = crearVisor();
+
+        pares.forEach((par) => {
+            const grande = par.querySelector<HTMLElement>('[data-foto="grande"]');
+            const chica = par.querySelector<HTMLElement>('[data-foto="chica"]');
+            if (!grande || !chica) return;
+
+            // Clic: abrir la foto ampliada
+            for (const foto of [grande, chica]) {
+                foto.addEventListener("click", () =>
+                    abrir(foto.dataset.ampliar || ""),
+                );
+            }
+
+            // Entrada: la grande desde la izquierda, la chica desde la
+            // derecha, con un leve zoom. Terminan exactamente en su lugar.
+            const inicio = () => {
+                gsap.set(grande, { opacity: 0, x: -60, scale: 0.96 });
+                gsap.set(chica, { opacity: 0, x: 60, scale: 0.96 });
+            };
+            inicio();
+
+            ScrollTrigger.create({
+                trigger: grande,
+                start: "top 85%",
+                onEnter: () => {
+                    gsap.to(grande, {
+                        opacity: 1,
+                        x: 0,
+                        scale: 1,
+                        duration: 1,
+                        ease: "power3.out",
+                    });
+                    gsap.to(chica, {
+                        opacity: 1,
+                        x: 0,
+                        scale: 1,
+                        duration: 1,
+                        delay: 0.25,
+                        ease: "power3.out",
+                    });
+                },
+                onLeaveBack: inicio,
+            });
+        });
+    });
+</script>
