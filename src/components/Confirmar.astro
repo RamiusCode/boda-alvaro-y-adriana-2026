@@ -2,6 +2,8 @@
 // Confirmar.astro
 // Datos por invitado, se pasan desde la página:
 //   <Confirmar nombreInvitado="Familia Rodríguez Vargas" numeroPases={3} />
+import { fraseDePases } from "../lib/pase";
+
 interface Props {
     nombreInvitado?: string;
     numeroPases?: number;
@@ -331,6 +333,7 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
 
                     <p
                         data-nombre-modal
+                        data-espera-invitado
                         class="font-great-vibes text-[2rem] leading-tight text-[#A8864C] mb-4"
                     >
                         {nombreInvitado}
@@ -343,16 +346,11 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                         <div class="flex-1 h-px bg-[#B8965A]/50"></div>
                     </div>
 
-                    <p data-pases-modal class="font-crimson text-xl sm:text-2xl text-[#6E8552] mb-4">
-                        {
-                            numeroPases === 1
-                                ? "Tienes 1 pase reservado."
-                                : `Tienes ${numeroPases} pases reservados.`
-                        }
-                    </p>
+                    <!-- La frase sale de src/lib/pase.ts, la misma que arma el script -->
+                    <p data-pases-modal data-espera-invitado class="font-crimson text-xl sm:text-2xl text-[#6E8552] mb-4" set:html={fraseDePases(numeroPases)}></p>
 
                     <!-- ¿CUÁNTOS PASES USARÁS? (solo si tiene más de uno) -->
-                    <div id="caja-cuantos" class="mb-5">
+                    <div id="caja-cuantos" class="mb-5" data-espera-invitado>
                         <p
                             class="font-crimson text-sm uppercase tracking-[0.12em] text-[#6E8552] mb-3"
                         >
@@ -365,7 +363,7 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                     </div>
 
                     <!-- NOMBRES DE QUIENES ASISTEN (uno por pase elegido) -->
-                    <div id="caja-acompanantes" class="mb-5 text-left">
+                    <div id="caja-acompanantes" class="mb-5 text-left" data-espera-invitado>
                         <p
                             class="font-crimson text-sm uppercase tracking-[0.12em] text-[#6E8552] mb-3 text-center"
                         >
@@ -461,6 +459,7 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
         confirmarAsistencia,
         alCambiarInvitado,
     } from "../lib/invitado";
+    import { fraseDePases } from "../lib/pase";
 
     if (typeof window !== "undefined") {
         document.addEventListener("DOMContentLoaded", () => {
@@ -483,15 +482,8 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
             // la base en cuanto llegue la respuesta.
             // Cuántos vienen y con quién. Se completan al llegar los datos
             // del invitado; si la boda no tiene esas funciones, quedan así.
-            // El número solo en negrita, del mismo tamaño que el resto: más
-            // grande cortaba el renglón y se leía como dos frases pegadas.
-            function fraseDePases(cuantos) {
-                const n = "<strong class=\"font-semibold text-[#A8864C]\">" +
-                    cuantos + "</strong>";
-                return cuantos === 1
-                    ? "Tienes " + n + " pase reservado."
-                    : "Tienes " + n + " pases reservados.";
-            }
+            // La frase "Tienes N pases reservados." sale de src/lib/pase.ts,
+            // la misma que usa el render del servidor.
 
             let cuantosVienen = 1;
             // Siempre se piden los nombres de quienes asisten: un campo por
@@ -588,11 +580,10 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
             // Si los novios corrigen los pases mientras el invitado tiene la
             // invitación abierta, el modal tiene que reflejarlo: si no,
             // confirmaría sobre un número que ya no es el suyo.
-            alCambiarInvitado((inv) => {
-                if (!inv) return;
-                nombre = inv.nombre;
-                pases = inv.pases;
-
+            // Nombre y frase de pases del invitado real. Con ?i= en el link
+            // arrancan ocultos (ver Layout.astro) para que no se vea el
+            // nombre de ejemplo; acá se muestran.
+            function pintarDatos(inv) {
                 const titulo = modal.querySelector("[data-nombre-modal]");
                 if (titulo) titulo.textContent = inv.nombre;
 
@@ -600,6 +591,17 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                 if (frase) {
                     frase.innerHTML = fraseDePases(inv.pases);
                 }
+
+                modal
+                    .querySelectorAll("[data-espera-invitado]")
+                    .forEach((el) => el.removeAttribute("data-espera-invitado"));
+            }
+
+            alCambiarInvitado((inv) => {
+                if (!inv) return;
+                nombre = inv.nombre;
+                pases = inv.pases;
+                pintarDatos(inv);
 
                 // Si no eligió nada, la cantidad acompaña a los pases nuevos.
                 // Si eligió, se respeta lo suyo, recortado al nuevo tope.
@@ -611,14 +613,7 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                 if (!inv) return;
                 nombre = inv.nombre;
                 pases = inv.pases;
-
-                const titulo = modal.querySelector("[data-nombre-modal]");
-                if (titulo) titulo.textContent = inv.nombre;
-
-                const frase = modal.querySelector("[data-pases-modal]");
-                if (frase) {
-                    frase.innerHTML = fraseDePases(inv.pases);
-                }
+                pintarDatos(inv);
 
                 // El cliente puede no tener contratada la confirmación:
                 // en ese caso la tarjeta entera no tiene sentido.

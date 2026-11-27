@@ -22,6 +22,21 @@ const MINIATURA = SITIO + "/imagenes/miniatura.jpg";
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
 
+    <!-- Si el link trae código de invitado (?i=...), los datos de ejemplo
+         ("Familia Rodríguez Vargas", "1 pase") arrancan ocultos hasta que
+         llegan los de la base: el invitado nunca ve un nombre ajeno. Corre
+         acá, antes de dibujar nada, para que no parpadee. Sin código, la
+         invitación se ve igual que siempre. -->
+    <script is:inline>
+      if ((new URLSearchParams(location.search).get("i") || "").trim())
+        document.documentElement.classList.add("con-codigo");
+    </script>
+    <style is:global>
+      html.con-codigo [data-espera-invitado] {
+        visibility: hidden;
+      }
+    </style>
+
     <!-- ═══════════════════════════════════════════════════════ -->
     <!-- 🔗 VISTA PREVIA AL COMPARTIR EL LINK (WhatsApp, etc.)   -->
     <!--    Solo miniatura + nombre: sin descripcion, para que   -->

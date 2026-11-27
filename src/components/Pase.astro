@@ -1,5 +1,7 @@
 ---
 // Pase.astro
+import { tamanoNombre as tamanoNombrePara, palabraPases } from "../lib/pase";
+
 interface Props {
     numeroPases: number;
     nombreInvitado?: string;
@@ -8,23 +10,10 @@ interface Props {
 const { numeroPases = 3, nombreInvitado = "Familia Rodríguez Vargas" } =
     Astro.props;
 
-// El nombre se achica según su largo, pero hasta ahí: antes se lo forzaba
-// a una sola línea y un "Familia Rodríguez Fernández" terminaba en 1.1rem,
-// tan chico que no se leía. Es preferible que ocupe dos renglones y se lea.
-//
-// La card mide 300px con 24px de aire a cada lado, así que entran unos
-// 15-18 caracteres por línea en Great Vibes.
-const largo = nombreInvitado.length;
-const tamanoNombre =
-    largo <= 14
-        ? "2.2rem"
-        : largo <= 22
-          ? "1.95rem"
-          : largo <= 32
-            ? "1.7rem"
-            : largo <= 45
-              ? "1.5rem"
-              : "1.35rem";
+// El nombre se achica según su largo, pero hasta ahí: si es largo baja de
+// renglón. La escala vive en src/lib/pase.ts y la usa también el script de
+// abajo, para que el nombre no salte de tamaño al llegar los datos.
+const tamanoNombre = tamanoNombrePara(nombreInvitado);
 ---
 
 <section class="relative w-full pt-10 pb-10 sm:py-20 md:py-24 lg:py-32">
@@ -66,6 +55,7 @@ const tamanoNombre =
                             </p>
                             <h2
                                 id="nombre-invitado"
+                                data-espera-invitado
                                 class="font-great-vibes text-[#A8864C] leading-tight text-balance"
                                 style={`font-size: ${tamanoNombre};`}
                             >
@@ -81,7 +71,7 @@ const tamanoNombre =
                         </div>
 
                         <!-- FRASE + NÚMERO DE PASES -->
-                        <div id="numero-pase">
+                        <div id="numero-pase" data-espera-invitado>
                             <p
                                 class="font-crimson text-lg leading-snug text-[#A8864C]/90"
                             >
@@ -97,18 +87,23 @@ const tamanoNombre =
                         </div>
 
                         <!-- PASES EN SU HONOR -->
-                        <div class="mt-2" id="texto-pase">
+                        <div class="mt-2" id="texto-pase" data-espera-invitado>
                             <p
-                                class="font-crimson text-lg leading-relaxed text-[#A8864C]/90 italic"
+                                class="font-crimson text-2xl uppercase tracking-[0.25em] font-semibold text-[#A8864C]"
                             >
                                 <span id="palabra-pases"
-                                    >{numeroPases === 1 ? "pase" : "pases"}</span
-                                > en su honor
+                                    >{palabraPases(numeroPases)}</span
+                                >
+                            </p>
+                            <p
+                                class="font-crimson text-sm uppercase tracking-[0.2em] text-[#A8864C]/90 mt-1"
+                            >
+                                en su honor
                             </p>
                         </div>
 
                         <!-- ICONOS DE PERSONAS -->
-                        <div class="flex justify-center gap-3 mt-6" id="iconos-pase">
+                        <div class="flex justify-center gap-3 mt-6" id="iconos-pase" data-espera-invitado>
                             {
                                 Array.from({ length: numeroPases }).map((_, index) => (
                                     <div
@@ -141,6 +136,7 @@ const tamanoNombre =
     import { gsap } from "gsap";
     import { ScrollTrigger } from "gsap/ScrollTrigger";
     import { datosInvitado, alCambiarInvitado } from "../lib/invitado";
+    import { tamanoNombre, palabraPases } from "../lib/pase";
 
     gsap.registerPlugin(ScrollTrigger);
 
@@ -151,24 +147,17 @@ const tamanoNombre =
     // ENVIADO muestra el nombre corregido sin reenviar nada.
     // ═══════════════════════════════════════════════════════════
 
-    // El nombre va SIEMPRE en una sola línea dentro de una card de 300px:
-    // el cuerpo se ajusta por tramos según el largo. Misma escala que usa
+    // El tamaño del nombre sale de src/lib/pase.ts, la misma escala que usa
     // el render del servidor, para que no se note el cambio.
-    function tamanoParaNombre(nombre) {
-        const largo = nombre.length;
-        if (largo <= 14) return "2.2rem";
-        if (largo <= 22) return "1.95rem";
-        if (largo <= 32) return "1.7rem";
-        if (largo <= 45) return "1.5rem";
-        return "1.35rem";
-    }
-
     function pintarPase(nombre, pases) {
         if (nombre) {
             const el = document.getElementById("nombre-invitado");
             if (el) {
                 el.textContent = nombre;
-                el.style.fontSize = tamanoParaNombre(nombre);
+                el.style.fontSize = tamanoNombre(nombre);
+                // Con ?i= en el link arranca oculto (ver Layout.astro) para
+                // que no se vea el nombre de ejemplo mientras llega la base.
+                el.removeAttribute("data-espera-invitado");
             }
         }
 
@@ -176,7 +165,13 @@ const tamanoNombre =
             const num = document.getElementById("numero-pases");
             const palabra = document.getElementById("palabra-pases");
             if (num) num.textContent = String(pases);
-            if (palabra) palabra.textContent = pases === 1 ? "pase" : "pases";
+            if (palabra) palabra.textContent = palabraPases(pases);
+
+            // Ya con el número real, se muestran (arrancan ocultos igual
+            // que el nombre, para no mostrar el "1 pase" de ejemplo).
+            for (const id of ["numero-pase", "texto-pase", "iconos-pase"]) {
+                document.getElementById(id)?.removeAttribute("data-espera-invitado");
+            }
 
             // Los monigotes tienen que coincidir con el número
             const iconos = document.getElementById("iconos-pase");
