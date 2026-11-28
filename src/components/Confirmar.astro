@@ -67,6 +67,15 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                                 con tu compañía en este<br />
                                 día tan importante.
                             </p>
+                            <!-- FECHA LÍMITE (la misma que FECHA_LIMITE del script) -->
+                            <p
+                                id="aviso-fecha-limite"
+                                class="mt-4 font-crimson text-lg sm:text-base text-[#A8864C] leading-relaxed"
+                            >
+                                Por favor, confirma tu asistencia<br />
+                                hasta el <strong class="font-semibold">2 de diciembre</strong>.<br />
+                                ¡Muchas gracias!
+                            </p>
                         </div>
                         <!-- BOTONES FORMULARIO -->
                         <div
@@ -676,7 +685,32 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                 }, 300);
             }
 
-            abrir.addEventListener("click", abrirModal);
+            // ── FECHA LÍMITE ──
+            // Hasta el 2 de diciembre de 2026 a las 23:59 (hora de Bolivia).
+            // Pasada esa hora el botón queda bloqueado y no abre el modal.
+            const FECHA_LIMITE = new Date("2026-12-02T23:59:59-04:00");
+            const plazoVencido = () => Date.now() > FECHA_LIMITE.getTime();
+
+            function bloquearPorPlazo() {
+                const btn = abrir as HTMLButtonElement;
+                btn.disabled = true;
+                btn.style.opacity = "0.55";
+                btn.style.cursor = "not-allowed";
+                const aviso = document.getElementById("aviso-fecha-limite");
+                if (aviso) {
+                    aviso.innerHTML =
+                        "El plazo para confirmar<br />terminó el <strong class=\"font-semibold\">2 de diciembre</strong>.<br />¡Muchas gracias!";
+                }
+            }
+            if (plazoVencido()) bloquearPorPlazo();
+
+            abrir.addEventListener("click", () => {
+                if (plazoVencido()) {
+                    bloquearPorPlazo();
+                    return;
+                }
+                abrirModal();
+            });
             cerrar?.addEventListener("click", cerrarModal);
             fondo?.addEventListener("click", cerrarModal);
             btnCerrarGracias?.addEventListener("click", cerrarModal);
