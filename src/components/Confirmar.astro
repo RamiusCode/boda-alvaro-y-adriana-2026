@@ -67,16 +67,14 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                                 con tu compañía en este<br />
                                 día tan importante.
                             </p>
-                            <!-- FECHA LÍMITE (la misma que FECHA_LIMITE del script) -->
+                            <!-- FECHA LÍMITE: el texto lo arma el script con
+                                 funciones.fecha_limite del sistema. Sin fecha
+                                 cargada en el panel, el recuadro no se muestra. -->
                             <p
                                 id="aviso-fecha-limite"
-                                class="mt-5 px-4 py-3 rounded-2xl border border-[#B8965A] font-crimson text-lg sm:text-base text-[#8C6A32] leading-relaxed"
+                                class="hidden mt-5 px-4 py-3 rounded-2xl border border-[#B8965A] font-crimson text-lg sm:text-base text-[#8C6A32] leading-relaxed"
                                 style="background-image: linear-gradient(160deg, #FAF3E3 0%, #F1E3C6 100%);"
-                            >
-                                Por favor, confirma tu asistencia<br />
-                                hasta el <strong class="font-semibold">2 de diciembre</strong>.<br />
-                                ¡Muchas gracias!
-                            </p>
+                            ></p>
                         </div>
                         <!-- BOTONES FORMULARIO -->
                         <div
@@ -612,6 +610,7 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                 nombre = inv.nombre;
                 pases = inv.pases;
                 pintarDatos(inv);
+                aplicarPlazo(inv.funciones?.fecha_limite);
 
                 // Si no eligió nada, la cantidad acompaña a los pases nuevos.
                 // Si eligió, se respeta lo suyo, recortado al nuevo tope.
@@ -632,6 +631,7 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                     if (seccion) seccion.style.display = "none";
                     return;
                 }
+                aplicarPlazo(inv.funciones?.fecha_limite);
 
                 // Si ya había respondido, se respeta su respuesta anterior;
                 // si no, arranca en todos sus pases.
@@ -686,28 +686,80 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                 }, 300);
             }
 
-            // ── FECHA LÍMITE ──
-            // Hasta el 2 de diciembre de 2026 a las 23:59 (hora de Bolivia).
-            // Pasada esa hora el botón queda bloqueado y no abre el modal.
-            const FECHA_LIMITE = new Date("2026-12-02T23:59:59-04:00");
-            const plazoVencido = () => Date.now() > FECHA_LIMITE.getTime();
+            // ── FECHA LÍMITE (sale del sistema) ──
+            // Los novios la cargan en el panel: funciones.fecha_limite, en
+            // formato "AAAA-MM-DD", ese día incluido (hasta las 23:59, hora
+            // de Bolivia). Sin fecha cargada no hay límite ni recuadro.
+            // aplicarPlazo() se llama al llegar los datos y en cada cambio
+            // (alCambiarInvitado): si los novios corren la fecha, el botón
+            // se bloquea o se desbloquea solo, sin recargar.
+            const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio",
+                "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+            let limiteMs: number | null = null;
+            let limiteTexto = "";
 
-            function bloquearPorPlazo() {
+            const plazoVencido = () => limiteMs !== null && Date.now() > limiteMs;
+
+            function aplicarPlazo(fecha?: string | null) {
+                const ok = typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha);
+                if (ok) {
+                    const [, m, d] = fecha.split("-").map(Number);
+                    limiteMs = new Date(fecha + "T23:59:59-04:00").getTime();
+                    limiteTexto = d + " de " + MESES[m - 1];
+                } else {
+                    limiteMs = null;
+                    limiteTexto = "";
+                }
+                revisarPlazo();
+            }
+
+            // Pinta botón y recuadro según la hora actual. Bloquea al vencer
+            // y desbloquea si la fecha vuelve a quedar abierta.
+            function revisarPlazo() {
                 const btn = abrir as HTMLButtonElement;
-                btn.disabled = true;
-                btn.style.opacity = "0.55";
-                btn.style.cursor = "not-allowed";
                 const aviso = document.getElementById("aviso-fecha-limite");
-                if (aviso) {
-                    aviso.innerHTML =
-                        "El plazo para confirmar<br />terminó el <strong class=\"font-semibold\">2 de diciembre</strong>.<br />¡Muchas gracias!";
+                const fechaHtml = '<strong class="font-semibold">' + limiteTexto + "</strong>";
+
+                if (limiteMs === null) {
+                    aviso?.classList.add("hidden");
+                } else if (aviso) {
+                    aviso.classList.remove("hidden");
+                    aviso.innerHTML = plazoVencido()
+                        ? "El plazo para confirmar<br />terminó el " + fechaHtml + ".<br />¡Muchas gracias!"
+                        : "Por favor, confirma tu asistencia<br />hasta el " + fechaHtml + ".<br />¡Muchas gracias!";
+                }
+
+                if (plazoVencido()) {
+                    btn.disabled = true;
+                    btn.style.opacity = "0.55";
+                    btn.style.cursor = "not-allowed";
+                    // Si el modal estaba abierto con el formulario, se
+                    // avisa que el plazo terminó en vez de dejar confirmar.
+                    if (!modal.classList.contains("hidden") &&
+                        !pasoForm.classList.contains("hidden")) {
+                        mostrarGracias(
+                            "Plazo terminado",
+                            "El plazo para confirmar terminó el " + limiteTexto + ". ¡Muchas gracias!",
+                        );
+                    }
+                } else {
+                    btn.disabled = false;
+                    btn.style.opacity = "";
+                    btn.style.cursor = "";
                 }
             }
-            if (plazoVencido()) bloquearPorPlazo();
+
+            // El paso de la hora también cuenta: cada 30 s (un setTimeout
+            // largo no sirve, el navegador lo corta a los ~24 días) y al
+            // volver a la pestaña, porque el celular pausa los timers.
+            setInterval(revisarPlazo, 30000);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") revisarPlazo();
+            });
 
             abrir.addEventListener("click", () => {
                 if (plazoVencido()) {
-                    bloquearPorPlazo();
+                    revisarPlazo();
                     return;
                 }
                 abrirModal();
@@ -739,6 +791,11 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
             }
 
             btnConfirmar?.addEventListener("click", () => {
+                // Si el plazo venció con el modal abierto, no se envía
+                if (plazoVencido()) {
+                    revisarPlazo();
+                    return;
+                }
                 // Un nombre por cada pase elegido, sin campos vacíos
                 const campos = Array.from(
                     $("campos-acompanantes")?.querySelectorAll("input") ?? []

@@ -12,6 +12,8 @@ export type Funciones = {
   confirmacion?: boolean;
   mesa?: boolean;
   acompanantes?: boolean;
+  /** Último día para confirmar, "AAAA-MM-DD" (ese día incluido). null = sin límite. */
+  fecha_limite?: string | null;
 };
 
 export type Invitado = {
