@@ -631,7 +631,6 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                     if (seccion) seccion.style.display = "none";
                     return;
                 }
-                aplicarPlazo(inv.funciones?.fecha_limite);
 
                 // Si ya había respondido, se respeta su respuesta anterior;
                 // si no, arranca en todos sus pases.
@@ -666,6 +665,9 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                         "Ya nos avisaste que no podrás acompañarnos. Gracias por responder.",
                     );
                 }
+                // Después de pintar su respuesta: si ya respondió, ve eso
+                // y no el aviso de cierre.
+                aplicarPlazo(inv.funciones?.fecha_limite);
             });
 
             // ── ABRIR / CERRAR ──
@@ -725,29 +727,35 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
                 } else if (aviso) {
                     aviso.classList.remove("hidden");
                     aviso.innerHTML = plazoVencido()
-                        ? "El plazo para confirmar<br />terminó el " + fechaHtml + ".<br />¡Muchas gracias!"
+                        ? "La confirmación cerró<br />el " + fechaHtml + "."
                         : "Por favor, confirma tu asistencia<br />hasta el " + fechaHtml + ".<br />¡Muchas gracias!";
                 }
 
                 if (plazoVencido()) {
-                    btn.disabled = true;
-                    btn.style.opacity = "0.55";
-                    btn.style.cursor = "not-allowed";
-                    // Si el modal estaba abierto con el formulario, se
-                    // avisa que el plazo terminó en vez de dejar confirmar.
-                    if (!modal.classList.contains("hidden") &&
-                        !pasoForm.classList.contains("hidden")) {
+                    // El botón se ve apagado pero se puede tocar: abre el
+                    // modal con el aviso de cierre. Un botón muerto hace
+                    // pensar que la invitación está rota.
+                    btn.style.opacity = "0.6";
+                    // Si todavía no respondió, el formulario se cambia por
+                    // el aviso. Si ya había respondido, ve su respuesta.
+                    if (!pasoForm.classList.contains("hidden")) {
                         mostrarGracias(
-                            "Plazo terminado",
-                            "El plazo para confirmar terminó el " + limiteTexto + ". ¡Muchas gracias!",
+                            "Confirmación cerrada",
+                            "La confirmación cerró el " + limiteTexto + ". ¡Gracias por tu cariño!",
                         );
+                        cerradoPorPlazo = true;
                     }
                 } else {
-                    btn.disabled = false;
                     btn.style.opacity = "";
-                    btn.style.cursor = "";
+                    // Los novios dieron más días: vuelve el formulario.
+                    if (cerradoPorPlazo) {
+                        pasoGracias.classList.add("hidden");
+                        pasoForm.classList.remove("hidden");
+                        cerradoPorPlazo = false;
+                    }
                 }
             }
+            let cerradoPorPlazo = false;
 
             // El paso de la hora también cuenta: cada 30 s (un setTimeout
             // largo no sirve, el navegador lo corta a los ~24 días) y al
@@ -758,10 +766,8 @@ const { nombreInvitado = "Familia Rodríguez Vargas", numeroPases = 3 } =
             });
 
             abrir.addEventListener("click", () => {
-                if (plazoVencido()) {
-                    revisarPlazo();
-                    return;
-                }
+                // Con el plazo vencido, abre igual: muestra el aviso de cierre
+                revisarPlazo();
                 abrirModal();
             });
             cerrar?.addEventListener("click", cerrarModal);
